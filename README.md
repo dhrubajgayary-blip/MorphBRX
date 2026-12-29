@@ -117,7 +117,7 @@ Code: MIT, see `LICENSE`. Data, rules and compiled FST files: [CC BY-SA 4.0](htt
 
 ## Citation
 
-Dhruba J. Gayary. *MorphBRX: a morphological analyser for Bodo*, v1.0, 2026.
+Dhruba J. Gayary. *MorphBRX: a morphological analyser for Bodo*, v1.0, 2026. https://doi.org/10.5281/zenodo.25754830
 
 ```bibtex
 @software{gayary2026morphbrx,
@@ -125,6 +125,7 @@ Dhruba J. Gayary. *MorphBRX: a morphological analyser for Bodo*, v1.0, 2026.
   title   = {{MorphBRX}: a morphological analyser for {Bodo}},
   version = {1.0},
   year    = {2026},
+  doi     = {10.5281/zenodo.25754830},
   url     = {https://github.com/dhrubajgayary-blip/MorphBRX}
 }
 ```
