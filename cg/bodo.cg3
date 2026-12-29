@@ -1,0 +1,347 @@
+# Constraint Grammar for Bodo, by Dhruba J. Gayary. CC BY-SA 4.0.
+#         Test after every change:  python3 cg.py test
+#
+# The analyser lists every reading of a word. A rule here looks at the sentence and removes a reading that can't be right there.
+#
+#   REMOVE  what  IF (where  what is there) ;          take this reading away
+#   SELECT  what  IF (where  what is there) ;          keep only this reading
+#
+#   where:   -1  the word before      1  the word after      0  the word itself      -1C  the word before, if ALL its readings fit
+#            -1*  any word before     1*  any word after     NOT 1  the word after is not ...
+#   ("<बा>") the word exactly as written     ("बा") every form of this base word     N, V, NOM ...  a tag or a set from below
+#   several conditions in one rule must all be true. A line starting with # is only a note.
+# The last reading of a word is never removed.
+
+DELIMITERS = "<¶>" ;                                # added by cg.py after each sentence
+
+# ---------------------------------------------------------------- 1. Tag sets
+# Class of the base word. asN, asV ... is the class after the endings: दैखांनाय is V and asN.
+LIST N = N PROPN ;            LIST V = V ;              LIST ADJ = ADJ ;        LIST ADV = ADV ;
+LIST PRO = PRO ;              LIST NUM = NUM ;          LIST CONJ = CONJ ;      LIST ADP = ADP ;
+LIST PART = PART ;            LIST INTJ = INTJ ;
+LIST Nominal = asN asPROPN asPRO ;                  # can be used as a noun here, whatever the base is
+LIST Verb = asV ;                                   # can be used as a verb here
+
+# Endings. Every ending is also there as itself: ("-खौ"), ("-दोंमोन") is written as two, -दों and -मोन.
+LIST Nom = NOM PL_NOM ;       LIST Acc = ACC ;          LIST Gen = GEN PL_GEN ; LIST Dat = DAT ;
+LIST Ess = ESS PL_ESS ;       LIST Abl = ABL ;          LIST Ins = INS ;        LIST All = ALL ;
+SET Case = Nom OR Acc OR Gen OR Dat OR Ess OR Abl OR Ins OR All ;
+SET Marked = Nom OR Acc OR Dat OR Ess OR Abl OR Ins OR All ;      # a case ending that ties the noun to a verb: all but -नि
+LIST Foc = FOC ;              LIST Pl = PL ;            LIST Nmlz = NMLZ ;      LIST Neg = NEG ;
+LIST Prog = PROG ;            LIST Pst = PST ;          LIST Prs = PRS ;        LIST Fut = FUT ;
+LIST Inf = INF ;              LIST Cvb = CVB ;          LIST Cond = COND ;
+SET Finite = Prog OR Pst OR Prs OR Fut ;            # a verb that can end a sentence
+
+LIST TimeAgo = "बोसोर" "सप्ता" "सब्थानै" "दान" "सान" "घन्टा" "मिनिट" "बावै" ("बावैसो") ;      # words that come before सिगां "ago"
+
+LIST First = (<W=0>) ;                              # the likeliest reading, when a word has many:  IF (1 V + First)
+
+# Places and marks
+LIST Comma = "<,>" ;          LIST Punct = PUNCT ;      LIST Stop = CLB END ;   # Stop: । . ? ! or the end of the text
+SET Start = (>>>) ;                                 # the beginning of the sentence:  IF (-1 Start)
+SET Word = (*) - Punct - Comma - Stop - Start ;       # any word, so not a comma, bracket or stop:  IF (-1* Word LINK 0 N) looks past them
+
+# ---------------------------------------------------------------- 2. Single words
+SECTION
+
+# बा is "five" before a word for time:  आं बेवहाय थानाया [बा] बोसोर जाबाय
+# Not before every noun, because "A बा B" can also be "A or B". Add more words to the list.
+LIST Time = "बोसोर" "मिनिट" "घन्टा" "सान" "दान" ;
+SELECT NUM IF (0 ("<बा>")) (1 Time) ;
+
+# ---------------------------------------------------------------- 3. Classes: noun or adjective, adjective or adverb ...
+SECTION
+
+# बांसिन
+# before a pronoun, सिगांनि or a noun with गोनां it is an adverb:   [बांसिन] आंनि हानजाजों      [बांसिन] सिगांनि      [बांसिन] जेथो गोनां
+# "most of the time", "most citizens":   [बांसिन] समावनो      [बांसिन] नोगोरारिफोर
+SELECT ADJ IF (0 ("<बांसिन>")) (1 ("<समावनो>") OR (ADJ PL <W=0>) OR (N -आरि PL <W=0>)) ;
+# "gets harder":   [बांसिन] गोब्राब जाया
+SELECT ADV IF (0 ("<बांसिन>")) (1 ("गोब्राब") OR ("<नायथाव>")) (2 ("जा")) ;
+SELECT ADV IF (0 ("<बांसिन>")) (1 PRO + First OR ("<सिगांनि>")) ;
+SELECT ADV IF (0 ("<बांसिन>")) (1 N + First) (2 ("<गोनां(सिन)?>"r)) ;
+# "stiffer skis": it goes with the adjective, so an adverb:   [बांसिन] गोख्रों स्किफोर
+LIST Kind = "<गुबै>" "<गाहाय>" "<लिबारेल>" ("<.*[ाआ]रि>"r) ;      # these say which, not how much, so "most", not "more"
+SELECT ADV IF (0 ("<बांसिन>")) (1 ADJ + First) (NOT 1 Kind) (NOT 1 ("आरो") OR ("गोरोन्थि")) (NOT 1 (ADJ PL)) ;
+# "most" before such an adjective and its noun:   [बांसिन] बिगियानारि बिजाबफोरा      [बांसिन] आरो साबसिन खौरां
+SELECT ADJ IF (0 ("<बांसिन>")) (1 ADJ + First) (2 N + First) ;
+SELECT ADJ IF (0 ("<बांसिन>")) (1 ADJ + First) (2 ADJ + First) (3 N + First) ;
+SELECT ADJ IF (0 ("<बांसिन>")) (1 ("आरो")) (2 ADJ + First) (3 N + First) ;
+# before a noun it is an adjective:   [बांसिन] सुबुंफोरा
+SELECT ADJ IF (0 ("<बांसिन>")) (1 N + Nominal) (NOT 1 ADJ) (NOT 1 PRO) ;
+# before an adverb it is an adverb:   [बांसिन] खुसियै
+SELECT ADV IF (0 ("<बांसिन>")) (1 (asADV)) (NOT 1 Nominal) (NOT 1 CONJ) ;
+# before an adjective with no noun after it, an adverb:   [बांसिन] जिंगा ।
+SELECT ADV IF (0 ("<बांसिन>")) (1 ADJ) (NOT 1 Verb) (NOT 2 Nominal) ;
+# before a verb it is an adjective:   [बांसिन] फोरमायगोन
+SELECT ADJ IF (0 ("<बांसिन>")) (1 Verb) (NOT 1 Nominal) ;
+
+# बायदि: "like, as" is ADP, "various" is ADJ. The pair at the end of a list ("etc.") is N.
+# the pair at the end of a list, before a stop, comma or bracket:   फोरमान बिलाइ , [बायदि बायदि] ।
+SELECT (N asN) IF (0 ("<बायदि>") + ("बायदि")) (1 ("<बायदि>")) (2 Punct OR Stop) ;
+SELECT (N asN) IF (0 ("<बायदि>") + ("बायदि")) (-1 ("<बायदि>")) (1 Punct OR Stop) ;
+# the same pair with an ending:   आरो [बायदि बायदिखौ]
+SELECT (N asN) IF (0 ("<बायदि>") + ("बायदि")) (1 ("<बायदि.+>"r)) ;
+SELECT (N asN) IF (0 ("<बायदि.+>"r) + ("बायदि")) (-1 ("<बायदि>")) ;
+# "and so on" before a verb:   आरो [बायदि बायदि] दं
+SELECT (N asN) IF (0 ("<बायदि>") + ("बायदि")) (1 ("<बायदि>")) (2 ("दं")) ;
+SELECT (N asN) IF (0 ("<बायदि>") + ("बायदि")) (-1 ("<बायदि>")) (1 ("दं")) ;
+# one at the end of a list:   बायदि , [बायदि] ।
+SELECT (N asN) IF (0 ("<बायदि>") + ("बायदि")) (-1 Comma) (1 Punct OR Stop OR Comma) ;
+# the pair before what it describes:   [बायदि बायदि] हाथियारफोरजों
+SELECT ADJ IF (0 ("<बायदि>")) (1 ("<बायदि>")) (NOT 2 Punct OR Stop) ;
+SELECT ADJ IF (0 ("<बायदि>")) (-1 ("<बायदि>")) (NOT 1 Punct OR Stop) ;
+# before रोखोम "kind", but not after a pronoun or a name:   गोबां [बायदि] रोखोमारि     (मा बायदि रोखोमनि is "like")
+SELECT ADJ IF (0 ("<बायदि>")) (1 ("<रोखोम.*>"r)) (NOT -1 PRO) (NOT -1 (PROPN)) ;
+# after आरो, before a noun:   आरो [बायदि] गाब गोनां
+SELECT ADJ IF (0 ("<बायदि>")) (-1 ("<आरो>") OR ("<एबा>")) (1 Nominal) (NOT 1 ("<बायदि.*>"r)) ;
+# after a noun with -आ, before a noun:   फांगियआ [बायदि] दोलोफोरनि
+SELECT ADJ IF (0 ("<बायदि>")) (-1 N + Nom) (NOT -1 N - Case) (NOT -2 CONJ) (1 N) (NOT 1 ("<बायदि.*>"r)) ;
+# anywhere else it is "like":   बे [बायदि] लामाजों
+SELECT ADP IF (0 ("<बायदि>")) (NOT -1 ("<बायदि>")) (NOT 1 ("<बायदि.*>"r)) ;
+
+# सिगां
+# after a verb in -नायनि or -नाय it is "before doing", like उनाव "after":   पास खालामनायनि [सिगां]
+SELECT ADP IF (0 ("<सिगां>")) (-1 V + Nmlz - Ess) ;
+# "before" a thing or event, not a time word:   बुकिंनि [सिगां]      मुलुग दावहानि [सिगां]
+SELECT ADP IF (0 ("<सिगां>")) (-1 (N GEN <W=0>) OR (PRO GEN <W=0>)) (NOT -1 TimeAgo OR Foc + First) ;
+# before a noun it is "first, leading", but not after a word for time:   बयनिबो [सिगां] स्टील दिहुनग्रा
+SELECT ADJ IF (0 ("<सिगां>")) (1 N) (NOT -1 TimeAgo) (NOT 1 PRO) ;
+# otherwise "ago, earlier":   से बोसोर [सिगां]      बावैसो [सिगां]
+SELECT ADV IF (0 ("<सिगां>")) ;
+
+# इसे and गोबां: "some, many" is ADJ, "a little, very, a lot" is ADV
+# इसे before गोबां or साहा "north":   [इसे] गोबां डकुमेन्टफोर
+SELECT ADV IF (0 ("<इसे>")) (1 ("गोबां") OR ("साहा")) ;
+# before a noun, also with an adjective between:   [इसे] सम हो      [इसे] पारसʼनेल लʼन
+SELECT ADJ IF (0 ("<इसे>")) (1 N) (NOT 1 ADJ) ;
+SELECT ADJ IF (0 ("<इसे>")) (1 ADJ) (2 N) (NOT 2 CONJ) ;
+# गोनोगोथो is a noun here, "doubt":   [इसे] गोनोगोथो फोरमायदों
+SELECT ADJ IF (0 ("<इसे>")) (1 ("गोनोगोथो") + N) ;
+# otherwise with the adjective or verb after it:   [इसे] गोब्राब      [इसे] नेवसियो
+SELECT ADV IF (0 ("<इसे>")) ;
+# गोबां दं "there are many":
+# "very few", "many more":   [गोबां] खम      [गोबां] बांसिन
+SELECT ADV IF (0 ("<गोबां>")) (1 ("<खम>") OR ("<बांसिनै?>"r) OR ("बांसिन")) ;
+SELECT ADJ IF (0 ("<गोबां>")) (1 ("दं")) ;
+# with the verb after it:   प्रजेक्टफोर [गोबां] लुदोंमोन      सोमोन्दै [गोबां] फरायदोंमोन
+SELECT ADV IF (0 ("<गोबां>")) (1 V + Finite + First) ;
+# before an adjective that has no noun after it:   [गोबां] रोखोमारि ,      With a noun after it, also after a doubled adjective, it is "many":   [गोबां] गोदान गोदान रायजो
+SELECT ADV IF (0 ("<गोबां>")) (1 (asADJ) + First) (NOT 2 Nominal + First) (NEGATE 2 ADJ + First LINK 1 Nominal + First) (NEGATE 2 ADJ + First LINK 1 ADJ + First LINK 1 Nominal + First) (NOT 2 CONJ) (NOT 1 ("गुबुन")) ;
+# otherwise "many":   [गोबां] खामानि      [गोबां] सोरखारि एजेन्सिफोरजों
+SELECT ADV IF (0 ("<गोबां>")) (1 ("<मुदांखा>")) ;      # "very famous" (मुंदांखा)
+SELECT ADJ IF (0 ("<गोबां>")) ;
+
+# ---------------------------------------------------------------- 4. Endings: -नो DAT, FOC or INF, -आ NOM, AGT or NEG ...
+SECTION
+
+# गावनो. गाव is "oneself" for any person: me, you, him or her
+# "to oneself" when हो "give" is the verb that follows:   [गावनो] दान बान्थाखौ होआखै
+SELECT Dat IF (0 ("<गावनो>")) (1* V + First BARRIER Stop LINK 0 ("हो")) ;
+# otherwise -नो is for emphasis:   आं [गावनो] ... लोगो हमहैदोंमोन
+SELECT Foc IF (0 ("<गावनो>")) ;
+
+# भारतारि
+# before a noun, also with an adjective between:   [भारतारि] सावथुना      [भारतारि] मुंदांखा सावथुननि
+SELECT ADJ IF (0 ("<भारतारि>")) (1 N + First OR ADJ + First) ;
+# also with a -नाय word before the noun:   [भारतारि] अन्थाइ-दानखनाय बुमिनसारखौ
+SELECT ADJ IF (0 ("<भारतारि>")) (1 Nmlz + First LINK NOT 0 Case LINK 1 N + First) ;
+# before "or" and another word for the same noun:   [भारतारि] एबा एसियानि चीता
+SELECT ADJ IF (0 ("<भारतारि>")) (1 ("एबा")) (2 Gen) ;
+# no noun after it, a person:   नोंथाङा सासे [भारतारि] ?      साथाम [भारतारि] दंमोन
+SELECT N IF (0 ("<भारतारि>")) ;
+
+# ना
+# "fish" before catch, eat and meat, but not right after a full verb, where it can be "or":   [ना] हमग्रा जेफोरा      [ना] बेदर
+SELECT N + ("ना") IF (0 ("<ना>")) (1 ("हम") + First OR ("एव") + First OR ("हमग्रा") + First OR ("जा") + First OR ("जाग्रा") + First OR ("बेदर") + First) (NOT -1 Finite + First) ;
+# the question word at the end:   गासिबो गाहामैनो दं [ना] ?
+SELECT PART IF (0 ("<ना>")) (1 Stop) ;
+# also before a tag like "isn't it":   थानांगौ [ना] , नंगौना मेम ?
+SELECT PART IF (0 ("<ना>")) (1* Word LINK 0 ("<नंगौना>")) ;
+# otherwise "or", between two choices or starting another question:   सौफैगोन [ना] सौफैया      [ना] आं अनलाइन एप्लाइ खालामनो हागोन ?
+# "fish" after big or tuna:   गेदेर [ना]      टुना [ना]
+SELECT N + ("ना") IF (0 ("<ना>")) (-1 ("गेदेर") OR ("<टुना>")) ;
+SELECT N + ("ना") IF (0 ("<ना>")) (-1 ("<आरो>")) (-2 N + First - Case) ;
+SELECT CONJ IF (0 ("<ना>")) ;
+
+# रोखा
+# "make clear", "is clear", "becomes clear", "not sure":   आं [रोखा] खालामबाय      आं [रोखा] नङा
+SELECT ADJ IF (0 ("<रोखा>")) (1 ("खालाम") OR ("नङा") OR ("नं") OR ("जा") OR ("दं")) ;
+# "clearly, surely" before other verbs, also said twice:   आंनो [रोखा] [रोखा] खोन्था      [रोखा] मोनफिनो
+SELECT ADV IF (0 ("<रोखा>")) (1 V + First) ;
+SELECT ADV IF (0 ("<रोखा>")) (1 ("<रोखा>")) (2 V + First) ;
+# otherwise "clear":   मोनसे [रोखा] सावगारि      आं [रोखा] दि
+SELECT ADJ IF (0 ("<रोखा>")) ;
+
+# साबायखर
+# "thanks", said on its own at the start or after "yes, oh":   [साबायखर] , नोंथांखौ लोगो मोन्नानै मोजां मोनबाय
+SELECT INTJ IF (0 ("<साबायखर>")) (-1 Start OR INTJ + First OR Punct) (NOT 1 V + First) ;
+# otherwise the noun:   थाखाय [साबायखर] थाबाय      जोबोद [साबायखर] !
+SELECT N IF (0 ("<साबायखर>")) ;
+
+# नांगौ
+# "necessary" before a noun or जा "become":   [नांगौ] जिनिसफ्रानो      हेफाजाब [नांगौ] जायोब्ला
+SELECT ADJ + ("नांगौ") IF (0 ("<नांगौ>")) (1 N + First OR ("जा") OR ("रोखोम")) ;
+# otherwise the verb "need", नां + -गौ:   हेफाजाब [नांगौ] नामा ?
+SELECT V + ("नां") IF (0 ("<नांगौ>")) ;
+
+# बारा
+# "too much", before a word for an amount, and "more than" between -नि and जा:   [बारा] बिबाङाव      2.50 लाख रांनि [बारा] जायाब्ला
+SELECT ADJ IF (0 ("<बारा>")) (1 ("बिबां")) ;
+SELECT ADJ IF (0 ("<बारा>")) (-1 Gen + First) ;
+# otherwise "much", mostly with गैया, नङा:   [बारा] खरा      [बारा] आइडिया गैया      [बारा] गोबाव सम लानाय नङा
+SELECT ADV IF (0 ("<बारा>")) ;
+
+# आरो. It is "and" nearly always
+# "more, again" right before a verb in -बाव, when no verb comes before it:   आंनो [आरो] खोन्थाबावलाय
+SELECT ADV IF (0 ("<आरो>")) (1 V + (ITER) + First) (NOT -1 V + First OR Punct OR Start) ;
+# "more" after a verb in -नानै, with a verb in -बाव further on:   लानानै [आरो] बाहागो खालामबावनायजों
+SELECT ADV IF (0 ("<आरो>")) (-1 Cvb + First) (1* V + First LINK 0 (ITER)) ;
+# "once more":   आं [आरो] सब्था खेबसे नʼ सिङाव थाबावनांगौमोनब्ला
+SELECT ADV IF (0 ("<आरो>")) (1 ("खेबसे")) ;
+SELECT ADV IF (0 ("<आरो>")) (-1 PRO + First) (2 ("खेबसे")) ;
+# "more" between an object and its verb:   मोन्थाइखौ [आरो] फोसावनो
+SELECT ADV IF (0 ("<आरो>")) (-1 Acc + First) (1 V + First + Inf) ;
+
+# जाग्रा
+# "food" or "eater", with no noun after it:   हेलडि [जाग्रा] दं
+SELECT N IF (0 ("<जाग्रा>")) (1 V + First OR Stop) (NOT 1 Nmlz + First) ;
+# otherwise it describes a noun:   [जाग्रा] आदार      जिगाब [जाग्रा] आबादफोर
+SELECT ADJ + ("जाग्रा") IF (0 ("<जाग्रा>")) ;
+
+# खौटि "crore" is always a number, also with an ending:   50,000 [खौटि] बिबां      30 [खौटिनिफ्राय]
+SELECT NUM IF (0 ("खौटि")) ;
+
+# साहा
+# "tea" before "drink":   [साहा] लोंनानै
+SELECT N + ("साहा") IF (0 ("<साहा>")) (1 ("लों")) ;
+# otherwise "north", सा + -हा:   इसे [साहा] थानाय      [साहा] रायजोफोराव
+SELECT ("सा") + N + (ALL) IF (0 ("<साहा>")) ;
+
+# गोरोन्थि
+# "wrong" before a noun, also a -नाय word with an ending:   [गोरोन्थि] आखु      [गोरोन्थि] बुजिनायखौ      [गोरोन्थि] मावनायनि
+SELECT ADJ IF (0 ("<गोरोन्थि>")) (1 N + First OR Nmlz + Case + First) ;
+# otherwise "mistake":   [गोरोन्थि] खालामफ्लाङो      [गोरोन्थि] गोनां      [गोरोन्थि] गैयि
+SELECT N IF (0 ("<गोरोन्थि>")) ;
+
+# बेबायदि, ओरैबायदि
+# "so, like that" before a verb:   [बेबायदि] नंद्राया
+SELECT ADV IF (0 ("<बेबायदि>") OR ("<ओरैबायदि>")) (1 V + First) (NOT 1 Nmlz + First) ;
+# otherwise "such":   [बेबायदि] सुबुंफोरखौ      [ओरैबायदि] मोनसे थावनि      सासे [ओरैबायदि] नेसारेल फावखुंगुर
+SELECT PRO IF (0 ("<बेबायदि>") OR ("<ओरैबायदि>")) ;
+
+# Five short ones
+# सोरनिबा is always "someone's", सोर + -नि + -बा
+SELECT ("सोर") + PRO + Gen IF (0 ("<सोरनिबा>")) ;
+# आथिखालाव "at present" comes from आथिखाल + -आव, but is nearly always used as this one word
+SELECT ADV + ("आथिखालाव") IF (0 ("<आथिखालाव>")) ;
+# खोनानाय is "hearing" before गोमानाय "loss", otherwise the verb खोना + -नाय
+SELECT N + ("खोनानाय") IF (0 ("<खोनानाय>")) (1 ("गोमा")) ;
+SELECT V + ("खोना") IF (0 ("<खोनानाय>")) ;
+# जों is "with", written apart from its word, after a number, a bracket or a closing quote mark:   ( 1937 ) [जों]
+SELECT ADP IF (0 ("<जों>")) (-1 ("<[0-9०-९].*>"r) OR ("<)>")) ;
+SELECT ADP IF (0 ("<जों>")) (-1 ("<\">") LINK -1* ("<\">")) ;
+SELECT PRO IF (0 ("<जों>")) ;
+# होनो is होन "to call" after a thing in -खौ and its name, at the end or before आरो:   डिशखौ चखा [होनो] ।
+SELECT V + ("होन") IF (0 ("<होनो>")) (1 Stop OR ("आरो")) (-1 N + First - Case) (NOT -1 ("मदद") OR ("हेफाजाब") OR ("भʼट") OR ("गोसो")) (-2 Acc + First) ;
+# otherwise हो "give" + -नो:   मदद [होनो] हागोन
+SELECT V + ("हो") + Inf IF (0 ("<होनो>")) ;
+
+# बेरेखा
+# "opposite, against" before a noun or नङा:   [बेरेखा] दोलो      आयेन [बेरेखा] नङा
+# also after -नि, "opposed to, against":   आखाइहोनायनि [बेरेखा]
+SELECT ADJ IF (0 ("<बेरेखा>")) (-1 Gen + First) ;
+SELECT ADJ IF (0 ("<बेरेखा>")) (1 N + First OR ("नं") OR ("नङा") OR ("<फिनजाथाय>")) ;
+# otherwise "opposition, difference":   सुबुं [बेरेखा] दिन्थिफुंनाया      जेबो [बेरेखा] गैयाजासे
+SELECT N + ("बेरेखा") IF (0 ("<बेरेखा>")) ;
+
+# हा. Said twice it is a laugh, "land" is never said twice:   [हा] [हा]      [हा] आरो दैनि आंखाल
+SELECT INTJ IF (0 ("<हा>")) (-1 ("<हा>")) ;
+SELECT INTJ IF (0 ("<हा>")) (1 ("<हा>")) ;
+SELECT N + ("हा") IF (0 ("<हा>")) ;
+
+# गाहाय
+# "under" after an age:   40 बोसोर बैसोनि [गाहाय] बिजाथिनो
+SELECT N IF (0 ("<गाहाय>")) (-1 ("<बैसोनि>")) ;
+# "the head" of something, with nothing after it:   अरन बिफान्नि [गाहाय] ।
+SELECT N IF (0 ("<गाहाय>")) (-1 Gen + First) (1 Stop) ;
+# otherwise "main":   बे बिथांखिनि [गाहाय] थांखियानो
+SELECT ADJ IF (0 ("<गाहाय>")) ;
+
+# Words in -नाय, noun or verb
+# NayN is the noun reading (फालिनाय "celebration"), NayV the verb reading (फालि + -नाय "celebrating")
+LIST NayN = (".*नाय"r N) ;
+LIST NayV = (V NMLZ -नाय) ;
+LIST Bare = ("<.*नाय>"r) ;                          # nothing after -नाय
+LIST This = "<बे>" "<बै>" "<गासैबो>" "<मोनसे>" ;
+LIST Light = "जा" "माव" "खालाम" "लु" "हो" "मोन" ;       # verbs that make one verb with the word before them:  रोखा खालामनाय
+# always nouns
+SELECT NayN + ("गोजोननाय") OR NayN + ("फिननाय") OR NayN + ("बादायलायनाय") ;
+SELECT N IF (0 ("<सिनायथि.*>"r)) ;
+# "way of cooking", "settling a case" are nouns:   चेत्तिनाद [संनाय] आदब      बाथ्रा [दान्थेलायनायखौ]
+SELECT NayN IF (0 ("संनाय") OR ("जिउ-बासायनाय")) (1 ("आदब")) ;
+SELECT NayN IF (0 ("मोसानाय")) (1 ("महर")) ;
+SELECT NayN IF (0 ("होबथानाय")) (1 ("आइन")) ;
+SELECT NayN IF (0 ("दान्थेलायनाय")) (-1 ("बाथ्रा")) ;
+# a verb with its own object in -खौ:   बे सावथुनखौ [फोसावनायनि]
+SELECT NayV IF (0 NayN) (NOT 0 (".*नाय"r V)) (-1 Acc + First) ;
+# a verb before जा, "is being done":   [फालिनाय] जायो
+SELECT NayV IF (0 NayN) (0 Bare) (1 ("जा")) ;
+# a noun after बे, बै, गासैबो, मोनसे or a word in -आरि, also with an adjective between:   बे [सोलायनायनि]      रांखान्थियारि [सावरायनायफोरा]
+SELECT NayN IF (0 NayV) (NOT 0 Light) (NOT 0 (".*नाय"r V)) (NEGATE 0 ("<थांनाय>") LINK 1 NUM) (-1 This OR ("<.*[ाआ]रि>"r asADJ <W=0>)) (NEGATE 0 Bare LINK 1 N + First) (NEGATE -1 ("<मोनसे>") LINK 1 Gen LINK 1 N + First) ;
+SELECT NayN IF (0 NayV) (NOT 0 Light) (NOT 0 ("सिनाय" V)) (-1 ADJ + First) (-2 This) (NEGATE 0 Bare LINK 1 N + First) (NEGATE -1 ("<मोनसे>") LINK 1 Gen LINK 1 N + First) ;
+# a noun in a list of things:   देंखो , [मोसानाय] , सावगारि
+SELECT NayN IF (0 NayV) (0 Bare) (NOT 0 Light) (-1 Comma) (1 Comma) (-2 N + First - Case) ;
+# a verb right before the noun it describes:   [सावरायनाय] खोथाफोरनि
+SELECT NayV IF (0 NayN) (0 Bare) (1 N + First) ;
+
+# single nouns in -नाय:   रेजेंगा [जानाया]      थोंजोङै [फोसावनाया]
+SELECT NayN IF (0 ("जानाय")) (-1 ("रेजेंगा")) ;
+SELECT NayN IF (0 ("अनलायनाय")) (-1 ("हमथा-हाया")) ;
+SELECT NayN IF (0 ("<बिग्रायनायफोर.*>"r)) ;          # "revolutions"
+SELECT NayN IF (0 ("फोसावनाय")) (-1 ("<थोंजोङै>")) ;
+SELECT NayN IF (0 ("खुद्रिनाय")) (-1 ("<गोख्रों>")) ;
+SELECT NayN IF (0 ("नांजाबनाय")) (-1 ("<खाथि>")) ;
+SELECT NayN IF (0 ("बाखनायनाय")) (1 ("<थाखाय>")) (2 ("गोजोननाय")) ;
+SELECT NayN IF (0 ("साजायनाय")) (-1 ("<आरो>")) (NOT -2 Acc) ;
+SELECT NayN IF (0 ("नांज्लायनाय")) (-1 Ins) ;      # a quarrel with somebody
+
+# Single words
+SELECT ("राय" V RECP) IF (0 ("<रायलाय.*>"r)) ;      # राय + -लाय "talk to each other"
+SELECT ("बाव" V -गार) IF (0 ("<बावगार.*>"r)) ;      # "forget about it"
+SELECT ("जाव" V -खां) IF (0 ("<जावखां.*>"r)) ;
+SELECT ("बे" PRO -नो -थʼ) - (DAT) IF (0 ("<बेनोथʼ>")) ;      # -नो is emphasis
+SELECT ("सा" N) IF (0 ("<साहानि.*>"r)) ;              # "from the north"
+SELECT (PROPN NOM) IF (0 ("<कुमारा>")) ;
+SELECT ADJ IF (0 ("<सिबिग्रा>")) ;
+SELECT ("जिउआव-खेब" N) IF (0 ("<जिउआव-खेबसे>")) ;      # खेब + -से
+SELECT ("हमथा-हाया" ADJ) IF (0 ("<हमथा-हायि>")) ;      # "gripping"
+SELECT N + Pl IF (0 ("<रासायनारिफोर.*>"r)) ;      # "chemicals"
+SELECT ("बुं" V -फोर) IF (0 ("<बुंफोरनाय.*>"r)) ;      # बुं + -फोर "commenting"
+SELECT (V ADVZ) IF (0 ("<गैयि>")) (-1 ("<जेंना>")) ;      # "without trouble"
+SELECT ("मुलामफागोनां") IF (0 ("<मुलाम्फागोनां>")) ;
+# -हा "has" before दं / गैया:   आंनि [फिसाजोहा] ब्रिटिस नोगोरारि दं
+SELECT (N ASSOC) IF (0 N + (ALL -हा)) (NOT 0 (".*हा"r N) OR (".*हावा"r N)) (1* ("दं") OR ("गैया") BARRIER V OR Stop) ;
+# बांद्राय before a noun = "excessive", elsewhere "too much":   [बांद्राय] गावारिनि जाहोनाव
+SELECT ADJ IF (0 ("<बांद्राय>")) (1 (N GEN <W=0>) OR (N PL <W=0>)) ;
+SELECT ADV IF (0 ("<बांद्राय>")) ;
+
+# ---------------------------------------------------------------- 5. Last resort: rules that are usually but not always right
+SECTION
+
+# जेरै: "as" is CONJ, "such as" before examples is ADV.
+# next to a pronoun it is "as":   [जेरै] नोंसोर बयबो मोनथिगौ      दिनै बेखौ [जेरै] गेलेजानाय जायो
+SELECT CONJ IF (0 ("<जेरै>")) (1 PRO) ;
+SELECT CONJ IF (0 ("<जेरै>")) (-1 PRO + First) ;
+# after a plural noun it is "such as", the examples of it:   नेटवर्कफोर , [जेरै] फेसबुक      एथलिटफोर , [जेरै] मिशेलि जʼन्सखौ फेजेनदोंमोन
+SELECT ADV IF (0 ("<जेरै>")) (-1* Word LINK 0 Pl) ;
+# examples are bare nouns. A noun with an ending, and more words after it, starts a clause: "the way that":   [जेरै] एटʼमिक घोरिजों सुनाय जायो
+SELECT CONJ IF (0 ("<जेरै>")) (1* Marked + Nominal BARRIER Punct OR Stop OR CONJ LINK NOT 0 CONJ LINK 1 Word) ;
+# after a noun or a verb like दं, with or without a comma, it is "such as":   गाथोनफोर दं , [जेरै] रासिकन्डा
+SELECT ADV IF (0 ("<जेरै>")) (-1* Word LINK 0 Nominal OR Verb) ;
+# "for example":   [जेरै] बिदिन्थि महरै
+SELECT ADV IF (0 ("<जेरै>")) (1 ("<बिदिन्थि>")) ;
+# at the start of the sentence it is "as":   [जेरै] गथʼफोरा ...
+SELECT CONJ IF (0 ("<जेरै>")) (-1 Start) (1* V + Finite + First) ;
+# a list with no verb after it is examples, "such as":   [जेरै] संख्रि , बानलु , हालदै
+SELECT ADV IF (0 ("<जेरै>")) (-1 Start) ;
