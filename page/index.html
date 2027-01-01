@@ -19,6 +19,8 @@ button{min-height:44px;padding:6px 14px;border:1.5px solid currentColor;border-r
 article{padding:20px 0;border-bottom:1px solid var(--line)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 h2{margin:0;font-size:26px;line-height:1.3;overflow-wrap:anywhere}
+.ipa{margin:2px 0 0;font-size:20px;line-height:1.4;font-family:"Noto Sans","Charis SIL","Doulos SIL","Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+.ipa small{font-size:15px;color:var(--soft);margin-left:8px;font-family:Mukta,sans-serif}
 .note{color:var(--soft);font-size:15px;margin:0}
 .parts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:0;list-style:none}
 .parts li{padding:6px 12px 8px;background:var(--tint);border-radius:6px}
@@ -40,24 +42,27 @@ details p{margin:0;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:
 <main><p class="note" id="status" role="status">Loading the word list…</p><div id="out"></div>
 <div class="row" id="notes" hidden><button id="copy">Copy the words I marked</button><button id="clear">Clear marks</button></div></main>
 <script src="analyser.js"></script>
+<script src="ipa.js"></script>
 <script>{
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const POS={N:'noun',PROPN:'name',V:'verb',ADJ:'adjective',ADV:'adverb',NUM:'number',PRO:'pronoun',INTJ:'interjection',ADP:'postposition',CONJ:'conjunction',PART:'particle',CLF:'classifier',SFX:'suffix written apart',X:'phrase'};
 const TAGS={NOM:'subject / definite',ACC:'object (accusative)',GEN:'of (genitive)',DAT:'to, for (dative)',ESS:'in, at (locative)',ABL:'from (ablative)',ALL:'towards (allative)',APPRX:'in the direction of',INS:'with, by (instrumental)',COMPV:'than (comparison)',ASSOC:'at, belonging to',TERM:'until',DISTR:'each',PL:'plural','PL;NOM':'plural subject','PL;DEF':'plural subject',PRS:'present / habitual',HAB:'habitual',PST:'past',FUT:'future',PROG:'ongoing',PROSP:'about to',NEG:'negative','FUT;NEG':'no longer',NMLZ:'makes a noun',AGT:'doer',CVB:'after doing, having done',COND:'if',INF:'to do (infinitive)','IMP;POL':'polite request',IMP:'command','IMP;1;PL':'let us','IMP;INTERR':'urging / question',OBLIG:'must',ASSR:'surely, would',PASS:'passive',CAUS:'causes to','CAUS;MOD':'causes to',RECP:'each other',ITER:'again',INCH:'begins to',MOD:'modifies the meaning',FOC:'emphasis / also',INTERR:'question',INDF:'indefinite',DUB:'doubt',COMP:'that (joins a clause)',EQT:'like, as',POT:'able to',ADVZ:'makes an adverb',ADJZ:'makes an adjective',VBZ:'makes a verb',ETHN:'of a place or kind',PROF:'one who does or works with',PLACE:'place for',ORD:'ordinal (-th)',CMPR:'more',SPRL:'most',CONC:'even if',FEM:'feminine',MASC:'masculine',AUG:'big',DIM:'small',ABST:'abstract noun',RDP:'said twice',ELEV:'respectful (honorific)',CLF:'for counting (classifier)','3':'his, her, its','2':'your','NEG.FILL':'filler after a negative'};
 const name=t=>TAGS[t]||t.split(';').map(x=>TAGS[x]||x).join(' / ');
 const EX=['नोंथाङा गेलेमु सावथुनाव दं नामा?','nwngthanga gelemu saothunao dong nama?','dwikhangnai','मावदोंमोन','बिथांनिफ्राय','होन्ना','दाथां'];
-let A,marks={};try{marks=JSON.parse(localStorage.getItem('an-marks')||'{}')}catch(e){}
+let A,S,marks={};try{marks=JSON.parse(localStorage.getItem('an-marks')||'{}')}catch(e){}
 const bare=r=>(r.parts||r.built).map(x=>x.split('|')[0]).join(' + ');
 const rom=x=>{const d=x.replace(/^-|-$/g,''),v=(/^-/.test(x)?A.romSuf[d]:A.rom.get(d))||[];return v[0]?(x[0]==='-'?'-':'')+v[0]:''};
 const line=r=>[(r.prefix?r.prefix+'- + ':'')+r.base+(r.parts||r.built?' = '+bare(r):'')+' ('+(POS[r.pos]||r.pos)+')',...r.suffixes.map(s=>'-'+s[0]+' '+name(s[1]))].join(' + ');
-const full=(w,r)=>(r.word&&r.word!==w&&/[a-z]/i.test(w)?r.word+' = ':'')+line(r);
+const ipa=r=>{const v=S?S.say(r):[];return v.length?[v.map(x=>'/'+x[0]+'/').join(' or '),v.every(x=>x[1]==='unknown')?'tone not known':v.length>1?'the tone depends on the meaning':v[0][1]==='inferred'?'tone worked out by rule':'']:null};
+const full=(w,r)=>{const i=ipa(r);return (r.word&&r.word!==w&&/[a-z]/i.test(w)?r.word+' = ':'')+line(r)+(i?' '+i[0]+(i[1]==='tone not known'?' ('+i[1]+')':''):'')};
 const save=()=>{try{localStorage.setItem('an-text',$('t').value);localStorage.setItem('an-marks',JSON.stringify(marks))}catch(e){}$('notes').hidden=!Object.keys(marks).length};
 function card(w){
   const rs=A.analyse(w),a=el('article'),top=el('div',null,'top');const h=el('h2',w);if(rs[0]&&rs[0].word&&/[a-z]/i.test(w))h.append(el('small',rs[0].word));top.append(h);
   const b=el('button'),lab=()=>b.textContent=w in marks?'Marked wrong':'Mark as wrong';lab();b.setAttribute('aria-pressed',String(w in marks));b.setAttribute('aria-label','Mark '+w+' as wrong');
   b.onclick=()=>{w in marks?delete marks[w]:marks[w]=rs[0]?full(w,rs[0]):'no reading';b.setAttribute('aria-pressed',String(w in marks));lab();save()};top.append(b);a.append(top);
   if(!rs.length){a.append(el('p','No reading found.','note'));return a}
-  const r=rs[0],u=el('ul',null,'parts'),seg=(x,y,c)=>{const l=el('li',null,c);const q=rom(x);l.append(el('b',x));if(q&&q!==x)l.append(el('i',q));l.append(el('span',y));u.append(l)};
+  const r=rs[0],i=ipa(r);if(i){const p=el('p',i[0],'ipa');if(i[1])p.append(el('small',i[1]));a.append(p)}
+  const u=el('ul',null,'parts'),seg=(x,y,c)=>{const l=el('li',null,c);const q=rom(x);l.append(el('b',x));if(q&&q!==x)l.append(el('i',q));l.append(el('span',y));u.append(l)};
   if(r.prefix)seg(r.prefix+'-',"don't (prefix)");
   if(r.parts)for(const x of r.parts)seg(x,'part of a compound','base');
   else if(r.built)for(const x of r.built){const [d,t]=x.split('|'),af=/^-|-$/.test(d);seg(d,af?name(t):POS[t]||t,af?'':'base')}
@@ -77,5 +82,5 @@ $('clear').onclick=()=>{marks={};draw()};
 const start=d=>{let s=d?.text;try{s??=localStorage.getItem('an-text')}catch(e){}$('t').value=s||EX[0];draw()};
 start();
 (async()=>{try{const q=await fetch('data.json'),rd=q.body.getReader(),c=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;c.push(value);n+=value.length;$('status').textContent='Loading the word list… '+(n/1e6).toFixed(1)+' MB'}
-  A=new Analyser(JSON.parse(await new Blob(c).text()));draw()}catch(e){$('status').textContent='The word list did not load. Reload the page to try again.'}})();
+  A=new Analyser(JSON.parse(await new Blob(c).text()));draw();try{S=new Speaker(A,await (await fetch('ipa.json')).json());draw()}catch(e){}}catch(e){$('status').textContent='The word list did not load. Reload the page to try again.'}})();
 }</script></body></html>
